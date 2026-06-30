@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meta Ads Killer · Evolving Fellow</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --purple: #7C3AED;
+      --purple-light: #A78BFA;
+      --purple-bg: #EDE9FE;
+      --purple-border: #DDD6FE;
+      --blue: #3B82F6;
+      --bg: #F8F7FF;
+      --bg-card: #FFFFFF;
+      --text-primary: #1E1B4B;
+      --text-secondary: #6B7280;
+      --text-muted: #9CA3AF;
+      --border: #E5E7EB;
+      --scale: #059669;
+      --scale-bg: #ECFDF5;
+      --scale-border: #A7F3D0;
+      --wait: #7C3AED;
+      --wait-bg: #EDE9FE;
+      --kill: #DC2626;
+      --kill-bg: #FEF2F2;
+      --kill-border: #FECACA;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.07);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+      --radius: 12px;
+      --radius-lg: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
+      background: linear-gradient(135deg, #F8F7FF 0%, #EEF2FF 55%, #F0F9FF 100%);
+      min-height: 100vh;
+      color: var(--text-primary);
+    }
+    .hidden { display: none !important; }
+
+    /* ── NAV ─────────────────────────────────────── */
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(255,255,255,0.82);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--purple-border);
+      position: sticky; top: 0; z-index: 200;
+    }
+    .nav-brand { font-size: 17px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.3px; }
+    .nav-brand span { color: var(--purple); }
+    .nav-center { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+    .nav-actions { display: flex; gap: 8px; align-items: center; }
+
+    /* ── BUTTONS ─────────────────────────────────── */
+    .btn {
+      padding: 8px 16px; border-radius: 8px; border: none;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      color: white; box-shadow: 0 2px 8px rgba(124,58,237,0.3);
+    }
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-outline {
+      background: white; border: 1px solid var(--border); color: var(--text-primary);
+    }
+    .btn-outline:hover { border-color: var(--purple); color: var(--purple); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); }
+    .btn-ghost:hover { background: var(--purple-bg); color: var(--purple); }
+    .btn-active { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-border); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 7px; }
+    .btn-danger { background: var(--kill-bg); color: var(--kill); border: 1px solid var(--kill-border); }
+
+    /* ── UPLOAD SCREEN ───────────────────────────── */
+    #screen-upload {
+      max-width: 600px; margin: 72px auto; padding: 0 24px; text-align: center;
+    }
+    .upload-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--purple-bg); color: var(--purple);
+      padding: 6px 16px; border-radius: 100px;
+      font-size: 12px; font-weight: 600; margin-bottom: 22px;
+    }
+    .upload-badge-dot { width: 6px; height: 6px; background: var(--purple); border-radius: 50%; }
+    .upload-title {
+      font-size: 38px; font-weight: 800; line-height: 1.15;
+      color: var(--text-primary); margin-bottom: 14px; letter-spacing: -1px;
+    }
+    .upload-title .gradient-text {
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .upload-subtitle { color: var(--text-secondary); font-size: 15px; line-height: 1.7; margin-bottom: 36px; }
+    .drop-zone {
+      border: 2px dashed var(--purple-border); border-radius: var(--radius-lg);
+      padding: 52px 32px; background: rgba(255,255,255,0.65); cursor: pointer;
+      transition: all 0.2s; margin-bottom: 14px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--purple); background: var(--purple-bg);
+    }
+    .drop-icon { font-size: 44px; margin-bottom: 14px; display: block; }
+    .drop-text { font-size: 15px; color: var(--text-secondary); line-height: 1.6; }
+    .drop-text strong { color: var(--purple); font-weight: 600; }
+    .drop-hint { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+    .upload-divider {
+      display: flex; align-items: center; gap: 12px;
+      color: var(--text-muted); font-size: 13px; margin: 16px 0;
+    }
+    .upload-divider::before, .upload-divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    #file-input { display: none; }
+
+    /* ── MAPPING SCREEN ──────────────────────────── */
+    #screen-mapping { max-width: 800px; margin: 36px auto; padding: 0 24px; }
+    .section-header { margin-bottom: 24px; }
+    .section-eyebrow {
+      font-size: 11px; font-weight: 700; color: var(--purple);
+      text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px;
+    }
+    .section-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .section-sub { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+    .mapping-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;
+    }
+    .map-row {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 13px 15px;
+    }
+    .map-row.required { border-left: 3px solid var(--purple); }
+    .map-label {
+      font-size: 11px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 7px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .req-star { color: var(--kill); }
+    .auto-tag {
+      font-size: 10px; font-weight: 700; background: var(--scale-bg);
+      color: var(--scale); padding: 2px 6px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .map-select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; color: var(--text-primary);
+      background: var(--bg); outline: none; cursor: pointer;
+    }
+    .map-select:focus { border-color: var(--purple); }
+    .preview-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; margin-bottom: 22px;
+    }
+    .preview-card-header {
+      padding: 10px 16px; font-size: 11px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+    }
+    .preview-wrap { overflow-x: auto; }
+    .preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .preview-table th {
+      padding: 8px 12px; text-align: left; font-weight: 600;
+      color: var(--text-secondary); background: var(--bg); border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .preview-table td {
+      padding: 8px 12px; border-bottom: 1px solid var(--border);
+      color: var(--text-primary); white-space: nowrap; max-width: 180px;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .preview-table tr:last-child td { border-bottom: none; }
+    .mapping-footer { display: flex; justify-content: flex-end; gap: 10px; }
+
+    /* ── ANALYSIS SCREEN ─────────────────────────── */
+    #screen-analysis { padding-bottom: 40px; }
+    .analysis-body { max-width: 1160px; margin: 0 auto; padding: 20px 24px; }
+
+    /* summary bar */
+    .summary-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px;
+    }
+    .summary-row { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; flex-wrap: wrap; }
+    .summary-seg {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 13px; font-weight: 700;
+    }
+    .seg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .seg-dot.scale { background: var(--scale); }
+    .seg-dot.wait { background: var(--wait); }
+    .seg-dot.kill { background: var(--kill); }
+    .seg-spend { font-weight: 400; color: var(--text-secondary); font-size: 12px; }
+    .summary-bar-track {
+      height: 7px; border-radius: 100px; overflow: hidden;
+      display: flex; gap: 2px; margin-bottom: 8px;
+    }
+    .bar-seg { border-radius: 100px; transition: width 0.4s ease; min-width: 2px; }
+    .bar-seg.scale { background: var(--scale); }
+    .bar-seg.wait { background: #C4B5FD; }
+    .bar-seg.kill { background: var(--kill); }
+    .summary-labels {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: var(--text-muted); font-weight: 500;
+    }
+
+    /* chart card */
+    .chart-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 20px 20px 14px;
+      margin-bottom: 14px; position: relative;
+    }
+    .chart-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 16px; gap: 16px;
+    }
+    .chart-title-group { flex: 1; min-width: 0; }
+    .chart-eyebrow {
+      font-size: 10px; font-weight: 700; color: var(--purple);
+      text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px;
+    }
+    .chart-title { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 5px; }
+    .chart-subtitle { font-size: 12px; color: var(--text-secondary); line-height: 1.6; max-width: 580px; }
+    .chart-controls { display: flex; gap: 7px; flex-shrink: 0; }
+    #chart-wrap { position: relative; width: 100%; }
+    #chart-svg { display: block; width: 100%; overflow: visible; }
+
+    /* tooltip */
+    #tooltip {
+      position: fixed; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 11px 14px; font-size: 12px;
+      pointer-events: none; box-shadow: var(--shadow-md);
+      z-index: 500; display: none; min-width: 190px;
+    }
+    .tt-name {
+      font-weight: 700; margin-bottom: 8px; font-size: 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+    }
+    .tt-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 100px;
+      font-size: 10px; font-weight: 700; margin-bottom: 8px; text-transform: uppercase;
+    }
+    .tt-badge.scale { background: var(--scale-bg); color: var(--scale); }
+    .tt-badge.wait { background: var(--wait-bg); color: var(--wait); }
+    .tt-badge.kill { background: var(--kill-bg); color: var(--kill); }
+    .tt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+    .tt-label { color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; }
+    .tt-val { font-weight: 700; font-size: 12px; }
+
+    /* filters panel */
+    #filters-panel {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px;
+    }
+    .filters-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px;
+    }
+    .filter-group {}
+    .filter-label {
+      display: block; font-size: 10px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
+    }
+    .filter-input-wrap { position: relative; }
+    .filter-input, .filter-select {
+      width: 100%; padding: 8px 11px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; color: var(--text-primary);
+      background: var(--bg); outline: none; font-family: inherit;
+    }
+    .filter-input:focus, .filter-select:focus { border-color: var(--purple); }
+    .filter-select { cursor: pointer; }
+    .auto-pill {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: var(--purple-bg); color: var(--purple);
+      font-size: 9px; font-weight: 800; padding: 2px 6px;
+      border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em;
+      pointer-events: none;
+    }
+
+    /* read line */
+    .read-line {
+      font-size: 13px; color: var(--text-secondary); line-height: 1.6;
+      padding: 11px 16px; background: var(--purple-bg);
+      border-radius: 8px; margin-bottom: 14px;
+      border-left: 3px solid var(--purple);
+    }
+    .read-line strong { color: var(--text-primary); font-weight: 700; }
+    .read-kill { color: var(--kill); font-weight: 700; }
+
+    /* detail panel */
+    #detail-panel {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 22px; margin-top: 14px;
+    }
+    .detail-header {
+      display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px;
+    }
+    .detail-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 12px; border-radius: 100px;
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .detail-badge.scale { background: var(--scale-bg); color: var(--scale); border: 1px solid var(--scale-border); }
+    .detail-badge.wait { background: var(--wait-bg); color: var(--wait); border: 1px solid var(--purple-border); }
+    .detail-badge.kill { background: var(--kill-bg); color: var(--kill); border: 1px solid var(--kill-border); }
+    .detail-name { font-size: 17px; font-weight: 700; color: var(--text-primary); word-break: break-word; }
+    .detail-stats {
+      display: flex; border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; margin-bottom: 22px; flex-wrap: wrap;
+    }
+    .d-stat {
+      flex: 1; min-width: 90px; padding: 12px 14px; text-align: center;
+      border-right: 1px solid var(--border);
+    }
+    .d-stat:last-child { border-right: none; }
+    .d-stat-lbl {
+      font-size: 9px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .d-stat-val { font-size: 18px; font-weight: 800; color: var(--text-primary); }
+    .d-stat-val.pos { color: var(--scale); }
+    .d-stat-val.neg { color: var(--kill); }
+
+    .placements-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 10px;
+    }
+    .placements-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .placements-table th {
+      padding: 8px 10px; text-align: left; font-weight: 700;
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--text-muted); border-bottom: 1px solid var(--border);
+    }
+    .placements-table td {
+      padding: 10px 10px; border-bottom: 1px solid var(--border); color: var(--text-primary);
+    }
+    .placements-table tr:last-child td { border-bottom: none; }
+    .placement-name { font-weight: 600; font-size: 12px; }
+    .placement-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .tag-scale { color: var(--scale); font-weight: 700; }
+    .tag-kill { color: var(--kill); font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<!-- ── UPLOAD ─────────────────────────────────────────── -->
+<div id="screen-upload">
+  <nav class="nav">
+    <div class="nav-brand">Evolving Fellow<span>.</span></div>
+    <div class="nav-center">Meta Ads Killer</div>
+    <div class="nav-actions"></div>
+  </nav>
+
+  <div style="max-width:600px;margin:72px auto;padding:0 24px;text-align:center;">
+    <div class="upload-badge"><span class="upload-badge-dot"></span> Poisson Statistical Significance</div>
+    <h1 class="upload-title">
+      Which ads should you<br><span class="gradient-text">scale or kill?</span>
+    </h1>
+    <p class="upload-subtitle">
+      Upload your Meta Ads CSV. Every ad becomes a dot — plotted on log spend vs CPA,
+      with statistically-significant zones showing what to scale, wait on, or cut.
+    </p>
+
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <span class="drop-icon">📊</span>
+      <div class="drop-text">
+        <strong>Drop your CSV here</strong> or click to browse<br>
+        <span style="font-size:13px;">Columns needed: Ad Name, Spend, Conversions (Revenue optional)</span>
+      </div>
+      <div class="drop-hint">Processed entirely in your browser — your data never leaves your device</div>
+    </div>
+    <input type="file" id="file-input" accept=".csv">
+
+    <div class="upload-divider">or</div>
+    <button class="btn btn-outline" onclick="loadSampleData()" style="width:100%;justify-content:center;">
+      ✨ Try with sample data
+    </button>
+  </div>
+</div>
+
+<!-- ── MAPPING ─────────────────────────────────────────── -->
+<div id="screen-mapping" class="hidden">
+  <nav class="nav">
+    <div class="nav-brand">Evolving Fellow<span>.</span></div>
+    <div class="nav-center">Meta Ads Killer · Map Your Columns</div>
+    <div class="nav-actions">
+      <button class="btn btn-ghost btn-sm" onclick="resetToUpload()">← Back</button>
+    </div>
+  </nav>
+
+  <div style="max-width:800px;margin:36px auto;padding:0 24px;">
+    <div class="section-header">
+      <div class="section-eyebrow">Step 2 of 2</div>
+      <h2 class="section-title">Match your columns</h2>
+      <p class="section-sub">We auto-detected your column mapping below. Required fields are marked with <span style="color:var(--kill)">*</span></p>
+    </div>
+
+    <div class="mapping-grid" id="mapping-grid"></div>
+
+    <div class="preview-card">
+      <div class="preview-card-header">Preview — first 3 rows</div>
+      <div class="preview-wrap"><table class="preview-table" id="preview-table"></table></div>
+    </div>
+
+    <div class="mapping-footer">
+      <button class="btn btn-ghost" onclick="resetToUpload()">← Start over</button>
+      <button class="btn btn-primary" onclick="runAnalysis()">Analyze → </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── ANALYSIS ────────────────────────────────────────── -->
+<div id="screen-analysis" class="hidden">
+  <nav class="nav">
+    <div class="nav-brand">Evolving Fellow<span>.</span></div>
+    <div class="nav-center" id="analysis-label">Meta Ads Killer</div>
+    <div class="nav-actions">
+      <button class="btn btn-ghost btn-sm" onclick="resetToUpload()">New File</button>
+      <button class="btn btn-outline btn-sm" id="btn-callouts" onclick="toggleCallouts()">◎ Callouts</button>
+      <button class="btn btn-outline btn-sm" id="btn-filters" onclick="toggleFilters()">⚙ Filters</button>
+    </div>
+  </nav>
+
+  <div class="analysis-body">
+    <!-- Summary Bar -->
+    <div class="summary-card" id="summary-card"></div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title-group">
+          <div class="chart-eyebrow">SCALE & KILL · POISSON SIGNIFICANCE</div>
+          <div class="chart-title">Which ads are <strong>scaling</strong>?</div>
+          <div class="chart-subtitle" id="chart-subtitle"></div>
+        </div>
+        <div class="chart-controls">
+          <button class="btn btn-outline btn-sm" onclick="resetFilters()" title="Reset all filters">↺ Reset</button>
+        </div>
+      </div>
+      <div id="chart-wrap">
+        <svg id="chart-svg"></svg>
+      </div>
+    </div>
+
+    <!-- Filters Panel (hidden by default) -->
+    <div id="filters-panel" class="hidden">
+      <div class="filters-grid">
+        <div class="filter-group">
+          <label class="filter-label">CPA Target (₹)</label>
+          <div class="filter-input-wrap">
+            <input type="number" class="filter-input" id="input-target" min="1" oninput="onTargetChange(this.value)">
+            <span class="auto-pill" id="auto-pill-target">AUTO</span>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Confidence Level</label>
+          <select class="filter-select" id="input-confidence" onchange="onConfidenceChange(this.value)">
+            <option value="1.28">80% — Loose</option>
+            <option value="1.645" selected>90% — Default</option>
+            <option value="1.96">95% — Strict</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Min Spend (₹)</label>
+          <input type="number" class="filter-input" id="input-minspend" min="0" value="0" oninput="onMinSpendChange(this.value)">
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">Max CPA / Y-Cap (₹)</label>
+          <div class="filter-input-wrap">
+            <input type="number" class="filter-input" id="input-ycap" min="10" oninput="onYCapChange(this.value)">
+            <span class="auto-pill" id="auto-pill-ycap">AUTO</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Read Line -->
+    <div class="read-line" id="read-line"></div>
+
+    <!-- Detail Panel -->
+    <div id="detail-panel" class="hidden"></div>
+  </div>
+</div>
+
+<!-- Tooltip -->
+<div id="tooltip"></div>
+
+<script>
+// ══════════════════════════════════════════════════
+// CONSTANTS
+// ══════════════════════════════════════════════════
+const FIELD_ALIASES = {
+  ad_name:       ['ad_name','ad name','creative name','creative','ad'],
+  campaign_name: ['campaign_name','campaign name','campaign'],
+  adset_name:    ['adset_name','ad set name','ad_set','adset','ad set'],
+  date:          ['date','day','reporting_starts','reporting starts','timestamp'],
+  spend:         ['amount_spent','amount spent (usd)','amount spent','spend','cost','budget'],
+  revenue:       ['purchases_conversion_value','purchases conversion value','conversion value',
+                  'revenue','purchase value','purchase_value','value','sales'],
+  conversions:   ['purchases','purchase','website_purchases','website purchases',
+                  'omni_purchases','omni purchases','conversions','conversion','results',
+                  'orders','leads','signups','registrations','customers']
+};
+
+const REQUIRED_FIELDS = ['ad_name','spend','conversions'];
+
+const COLORS = { SCALE: '#059669', WAIT: '#7C3AED', KILL: '#DC2626' };
+
+const SAMPLE_CSV = `Ad Name,Campaign Name,Ad Set Name,Amount Spent (USD),Purchases,Purchases Conversion Value
+Summer Sale Hero,Brand Prospecting,Lookalike 1-3%,2847,22,8888
+Founder Story UGC,Brand Prospecting,Interest - Health,3102,31,9944
+Product Demo Carousel,Retargeting 30d,Website Visitors,1245,15,4800
+Testimonial Video,Brand Prospecting,Lookalike 1-3%,890,4,1280
+Holiday Bundle CTA,Retargeting 7d,Add to Cart,456,7,2240
+Before After Static,Brand Prospecting,Broad US,3789,12,3840
+Email LLA V3,Lookalike Audiences,Email List 5%,2100,18,5760
+New Arrival Teaser,Brand Prospecting,Broad US,180,0,0
+Influencer Clip Maya,Brand Prospecting,Interest - Beauty,4200,38,12160
+FAQ Format Static,Retargeting 14d,Page Engagers,670,5,1600
+Value Stack Carousel,Brand Prospecting,Lookalike 1-3%,1560,7,2240
+Unboxing UGC Tom,Brand Prospecting,Lookalike 5-8%,2300,11,3520
+Free Trial CTA V2,Retargeting 30d,Website Visitors,4500,15,4800
+Pain Point Headline,Brand Prospecting,Broad US,980,2,640
+Comparison Chart,Retargeting 7d,Add to Cart,340,6,1920
+How It Works,Brand Prospecting,Lookalike 1-3%,1890,20,6400
+Social Proof Stack,Retargeting 14d,Page Engagers,760,8,2560
+Benefit-Led V4,Brand Prospecting,Interest - Health,2650,14,4480
+Discount Banner 20,Retargeting 7d,Add to Cart,1100,18,5760
+Behind Scenes Reel,Brand Prospecting,Broad US,3400,9,2880`;
+
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+let S = {
+  rawRows: [],
+  headers: [],
+  colMap: {},
+  normalizedRows: [],
+  aggregatedAds: [],
+  classifiedAds: [],
+  cpaTarget: 150,
+  yCap: 600,
+  zThreshold: 1.645,
+  minSpend: 0,
+  isAutoTarget: true,
+  isAutoCap: true,
+  showCallouts: true,
+  showFilters: false,
+  selectedAd: null
+};
+
+// ══════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════
+function fmt$(v) {
+  if (!isFinite(v)) return '—';
+  if (v >= 1000000) return '₹' + (v/1000000).toFixed(1) + 'M';
+  if (v >= 1000)    return '₹' + (v/1000).toFixed(1) + 'K';
+  return '₹' + Math.round(v);
+}
+function fmtCPA(v)  { return isFinite(v) && v > 0 ? '₹' + v.toFixed(0) : '—'; }
+function fmtROAS(v) { return v > 0 ? v.toFixed(2) + 'x' : '—'; }
+function toNum(v)   { return parseFloat(String(v).replace(/[₹$,%]/g,'')) || 0; }
+function trunc(s,n) { return s.length > n ? s.slice(0,n)+'…' : s; }
+
+function autoDetect(headers) {
+  const h = headers.map(x => x.toLowerCase().trim());
+  const result = {};
+  for (const [field, aliases] of Object.entries(FIELD_ALIASES)) {
+    for (const alias of aliases) {
+      const idx = h.findIndex(x => x === alias || x.includes(alias));
+      if (idx !== -1) { result[field] = headers[idx]; break; }
+    }
+  }
+  return result;
+}
+
+// ══════════════════════════════════════════════════
+// UPLOAD / MAPPING
+// ══════════════════════════════════════════════════
+function loadSampleData() {
+  const parsed = Papa.parse(SAMPLE_CSV, { header: true, skipEmptyLines: true });
+  S.rawRows = parsed.data;
+  S.headers = parsed.meta.fields;
+  S.colMap = autoDetect(S.headers);
+  showMappingScreen();
+}
+
+function handleFile(file) {
+  if (!file || !file.name.endsWith('.csv')) {
+    alert('Please upload a CSV file.');
+    return;
+  }
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete(res) {
+      S.rawRows = res.data;
+      S.headers = res.meta.fields;
+      S.colMap = autoDetect(S.headers);
+      showMappingScreen();
+    }
+  });
+}
+
+function showMappingScreen() {
+  show('screen-mapping');
+  hide('screen-upload');
+  hide('screen-analysis');
+  buildMappingUI();
+}
+
+function buildMappingUI() {
+  const grid = document.getElementById('mapping-grid');
+  grid.innerHTML = '';
+  const fields = [
+    { key:'ad_name',       label:'Ad Name',       required:true },
+    { key:'spend',         label:'Spend',          required:true },
+    { key:'conversions',   label:'Conversions',    required:true },
+    { key:'revenue',       label:'Revenue / Value', required:false },
+    { key:'campaign_name', label:'Campaign Name',  required:false },
+    { key:'adset_name',    label:'Ad Set Name',    required:false },
+    { key:'date',          label:'Date',            required:false },
+  ];
+  fields.forEach(f => {
+    const mapped = S.colMap[f.key];
+    const row = document.createElement('div');
+    row.className = 'map-row' + (f.required ? ' required' : '');
+    row.innerHTML = `
+      <div class="map-label">
+        ${f.label}${f.required ? ' <span class="req-star">*</span>' : ''}
+        ${mapped ? '<span class="auto-tag">✓ Auto</span>' : ''}
+      </div>
+      <select class="map-select" data-field="${f.key}" onchange="onMapChange(this)">
+        <option value="">— skip —</option>
+        ${S.headers.map(h => `<option value="${h}" ${h===mapped?'selected':''}>${h}</option>`).join('')}
+      </select>`;
+    grid.appendChild(row);
+  });
+
+  // Preview table
+  const tbl = document.getElementById('preview-table');
+  const rows = S.rawRows.slice(0, 3);
+  tbl.innerHTML = `
+    <thead><tr>${S.headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r=>`<tr>${S.headers.map(h=>`<td title="${r[h]||''}">${r[h]||''}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+
+function onMapChange(sel) {
+  S.colMap[sel.dataset.field] = sel.value || undefined;
+}
+
+function resetToUpload() {
+  show('screen-upload');
+  hide('screen-mapping');
+  hide('screen-analysis');
+  S = { rawRows:[], headers:[], colMap:{}, normalizedRows:[], aggregatedAds:[],
+        classifiedAds:[], cpaTarget:150, yCap:600, zThreshold:1.645, minSpend:0,
+        isAutoTarget:true, isAutoCap:true, showCallouts:true, showFilters:false, selectedAd:null };
+  hide('detail-panel');
+}
+
+// ══════════════════════════════════════════════════
+// DATA PIPELINE
+// ══════════════════════════════════════════════════
+function normalize(rows, colMap) {
+  return rows.map(r => ({
+    ad_name:       r[colMap.ad_name] || '',
+    campaign_name: r[colMap.campaign_name] || '',
+    adset_name:    r[colMap.adset_name] || '',
+    date:          r[colMap.date] || '',
+    spend:         toNum(r[colMap.spend]),
+    conversions:   toNum(r[colMap.conversions]),
+    revenue:       colMap.revenue ? toNum(r[colMap.revenue]) : 0
+  })).filter(r => r.ad_name);
+}
+
+function aggregate(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const key = r.ad_name;
+    if (map.has(key)) {
+      const e = map.get(key);
+      e.spend       += r.spend;
+      e.conversions += r.conversions;
+      e.revenue     += r.revenue;
+      if (r.date) e._dates.push(r.date);
+    } else {
+      map.set(key, {
+        ad_name: r.ad_name,
+        campaign_name: r.campaign_name,
+        adset_name: r.adset_name,
+        spend: r.spend,
+        conversions: r.conversions,
+        revenue: r.revenue,
+        _dates: r.date ? [r.date] : []
+      });
+    }
+  }
+  return [...map.values()];
+}
+
+function autoDefaults(ads) {
+  const withConv = ads.filter(a => a.conversions > 0);
+  const tSpend = withConv.reduce((s,a) => s + a.spend, 0);
+  const tConv  = withConv.reduce((s,a) => s + a.conversions, 0);
+  const wCPA   = tConv > 0 ? tSpend / tConv : 100;
+  return {
+    target: Math.max(1, 5 * Math.round(wCPA / 5)),
+    yCap:   Math.max(10, 10 * Math.ceil(4 * wCPA / 10))
+  };
+}
+
+function classify(ads, cpaTarget, zThreshold, minSpend) {
+  return ads
+    .filter(a => a.spend >= minSpend)
+    .map(a => {
+      const cpa      = a.conversions > 0 ? a.spend / a.conversions : Infinity;
+      const roas     = a.spend > 0 ? a.revenue / a.spend : 0;
+      const expected = a.spend / cpaTarget;
+      const stdErr   = Math.sqrt(Math.max(expected, 0));
+      const zScore   = stdErr > 0 ? (a.conversions - expected) / stdErr : 0;
+      let category   = 'WAIT';
+      if (zScore >  zThreshold) category = 'SCALE';
+      if (zScore < -zThreshold) category = 'KILL';
+      return { ...a, cpa, roas, expected, stdErr, zScore, category };
+    });
+}
+
+function runPipeline() {
+  const nRows = normalize(S.rawRows, S.colMap);
+  S.normalizedRows = nRows;
+  const agg = aggregate(nRows);
+  S.aggregatedAds = agg;
+
+  const defaults = autoDefaults(agg);
+  if (S.isAutoTarget) S.cpaTarget = defaults.target;
+  if (S.isAutoCap)    S.yCap      = defaults.yCap;
+
+  S.classifiedAds = classify(agg, S.cpaTarget, S.zThreshold, S.minSpend);
+}
+
+function runAnalysis() {
+  if (!S.colMap.ad_name || !S.colMap.spend || !S.colMap.conversions) {
+    alert('Please map at least Ad Name, Spend, and Conversions.');
+    return;
+  }
+  runPipeline();
+  showAnalysisScreen();
+}
+
+// ══════════════════════════════════════════════════
+// ANALYSIS SCREEN
+// ══════════════════════════════════════════════════
+function showAnalysisScreen() {
+  hide('screen-upload'); hide('screen-mapping'); show('screen-analysis');
+  updateFilterInputs();
+  renderAll();
+}
+
+function renderAll() {
+  renderSummaryBar();
+  renderChart();
+  renderReadLine();
+  if (S.selectedAd) {
+    const refreshed = S.classifiedAds.find(a => a.ad_name === S.selectedAd.ad_name);
+    if (refreshed) renderDetailPanel(refreshed); else hide('detail-panel');
+  }
+}
+
+// ── Summary Bar ──────────────────────────────────
+function renderSummaryBar() {
+  const ads      = S.classifiedAds;
+  const plotable = ads.filter(a => a.conversions > 0);
+  const scale    = plotable.filter(a => a.category==='SCALE');
+  const wait     = plotable.filter(a => a.category==='WAIT');
+  const kill     = plotable.filter(a => a.category==='KILL');
+  const total    = plotable.length || 1;
+
+  const wSpend = wait.reduce((s,a)=>s+a.spend,0);
+  const kSpend = kill.reduce((s,a)=>s+a.spend,0);
+
+  const sw = (scale.length/total*100).toFixed(1);
+  const ww = (wait.length/total*100).toFixed(1);
+  const kw = (kill.length/total*100).toFixed(1);
+
+  document.getElementById('summary-card').innerHTML = `
+    <div class="summary-row">
+      <div class="summary-seg"><span class="seg-dot scale"></span>${scale.length} SCALE</div>
+      <div class="summary-seg"><span class="seg-dot wait"></span>${wait.length} WAIT <span class="seg-spend">${fmt$(wSpend)}</span></div>
+      <div class="summary-seg"><span class="seg-dot kill"></span>${kill.length} KILL <span class="seg-spend">${fmt$(kSpend)}</span></div>
+    </div>
+    <div class="summary-bar-track">
+      <div class="bar-seg scale" style="width:${sw}%"></div>
+      <div class="bar-seg wait"  style="width:${ww}%"></div>
+      <div class="bar-seg kill"  style="width:${kw}%"></div>
+    </div>
+    <div class="summary-labels">
+      <span>← OUTPERFORMING TARGET</span>
+      <span>NOT ENOUGH DATA</span>
+      <span>UNDERPERFORMING TARGET →</span>
+    </div>`;
+}
+
+// ── Read Line ────────────────────────────────────
+function renderReadLine() {
+  const ads      = S.classifiedAds.filter(a => a.conversions > 0);
+  const scale    = ads.filter(a => a.category==='SCALE');
+  const kill     = ads.filter(a => a.category==='KILL');
+  const tSpend   = ads.reduce((s,a)=>s+a.spend,0);
+  const kSpend   = kill.reduce((s,a)=>s+a.spend,0);
+  const kPct     = tSpend > 0 ? Math.round(kSpend/tSpend*100) : 0;
+  const zeroConv = S.classifiedAds.filter(a => a.conversions===0).length;
+  const zeroNote = zeroConv > 0 ? ` · ${zeroConv} ad${zeroConv>1?'s':''} with zero conversions not plotted` : '';
+
+  document.getElementById('read-line').innerHTML =
+    `<strong>READ:</strong> <strong>${scale.length}</strong> ad${scale.length!==1?'s':''} clearing the SCALE line · ` +
+    `<span class="read-kill">${kill.length} below KILL: ${fmt$(kSpend)} (${kPct}% of spend)</span> sitting in the wrong zone${zeroNote}`;
+}
+
+// ── Chart ────────────────────────────────────────
+function renderChart() {
+  const ads     = S.classifiedAds.filter(a => a.conversions > 0 && isFinite(a.cpa));
+  const zeroConv = S.classifiedAds.filter(a=>a.conversions===0).length;
+
+  // Subtitle
+  document.getElementById('chart-subtitle').innerHTML =
+    `Every dot is one ad. Spend on a log X-axis. CPA on Y. Shaded zones use Poisson significance against your <strong>${fmtCPA(S.cpaTarget)}</strong> target.` +
+    (zeroConv ? ` · ${zeroConv} ads with zero conversions not plotted. Click any dot for details.` : ' · Click any dot for details.');
+
+  const wrap  = document.getElementById('chart-wrap');
+  const W     = wrap.clientWidth || 900;
+  const H     = 440;
+  const M     = { top: 18, right: 60, bottom: 52, left: 64 };
+  const iW    = W - M.left - M.right;
+  const iH    = H - M.top  - M.bottom;
+
+  const maxSpend = ads.length ? Math.max(...ads.map(a=>a.spend)) : 10000;
+  const padded   = maxSpend * 1.3;
+  const roundTo  = Math.pow(10, Math.floor(Math.log10(padded)));
+  const xMax     = Math.max(Math.ceil(padded / roundTo) * roundTo, 100);
+  const xMin     = 10;
+
+  const xScale = d3.scaleLog().domain([xMin, xMax]).range([0, iW]);
+  const yScale = d3.scaleLinear().domain([0, S.yCap]).range([iH, 0]).clamp(true);
+
+  const svg = d3.select('#chart-svg')
+    .attr('width', W).attr('height', H)
+    .attr('viewBox', `0 0 ${W} ${H}`);
+  svg.selectAll('*').remove();
+
+  const g = svg.append('g').attr('transform', `translate(${M.left},${M.top})`);
+
+  // ── Gridlines ──
+  const yTicks = yScale.ticks(6);
+  g.selectAll('.ygrid').data(yTicks).join('line')
+    .attr('class','ygrid')
+    .attr('x1',0).attr('x2',iW)
+    .attr('y1',d=>yScale(d)).attr('y2',d=>yScale(d))
+    .attr('stroke','#E5E7EB').attr('stroke-width',1);
+
+  // ── Confidence Zones ──
+  const zT = S.zThreshold;
+  const T  = S.cpaTarget;
+  const pts = 150;
+  const scalePts = [], killPts = [];
+
+  for (let i = 0; i <= pts; i++) {
+    const spend = xMin * Math.pow(xMax/xMin, i/pts);
+    const iVal  = Math.sqrt(T / spend);
+    const sCPA  = T / (1 + zT * iVal);
+    scalePts.push({ x: xScale(spend), y: yScale(sCPA) });
+    const kDen  = 1 - zT * iVal;
+    if (kDen > 0.01) {
+      const kCPA = T / kDen;
+      killPts.push({ x: xScale(spend), y: yScale(kCPA) });
+    }
+  }
+
+  const lineGen = d3.line().x(d=>d.x).y(d=>d.y);
+
+  // Green fill — below scale curve
+  if (scalePts.length) {
+    const greenArea = [
+      { x: scalePts[0].x, y: iH },
+      ...scalePts,
+      { x: scalePts[scalePts.length-1].x, y: iH }
+    ];
+    g.append('path').datum(greenArea).attr('d', lineGen)
+      .attr('fill','#059669').attr('opacity',0.09);
+    g.append('path').datum(scalePts).attr('d', lineGen)
+      .attr('fill','none').attr('stroke','#059669')
+      .attr('stroke-width',1.5).attr('stroke-dasharray','5,3').attr('opacity',0.55);
+  }
+
+  // Red fill — above kill curve
+  if (killPts.length) {
+    const x0 = killPts[0].x;
+    const x1 = killPts[killPts.length-1].x;
+    const yTop = yScale(S.yCap);
+    const redPoly = [
+      [x0, yTop], [x1, yTop],
+      [x1, killPts[killPts.length-1].y],
+      ...killPts.slice().reverse().map(p=>[p.x,p.y]),
+      [x0, yTop]
+    ];
+    g.append('polygon')
+      .attr('points', redPoly.map(p=>p.join(',')).join(' '))
+      .attr('fill','#DC2626').attr('opacity',0.09);
+    g.append('path').datum(killPts).attr('d', lineGen)
+      .attr('fill','none').attr('stroke','#DC2626')
+      .attr('stroke-width',1.5).attr('stroke-dasharray','5,3').attr('opacity',0.55);
+  }
+
+  // Zone labels
+  g.append('text')
+    .attr('x', iW - 8).attr('y', iH - 8)
+    .attr('text-anchor','end').attr('font-size',11).attr('font-weight',700)
+    .attr('fill','#059669').attr('opacity',0.7).text('SCALE ZONE');
+  if (killPts.length) {
+    g.append('text')
+      .attr('x', iW - 8).attr('y', yScale(S.yCap) + 16)
+      .attr('text-anchor','end').attr('font-size',11).attr('font-weight',700)
+      .attr('fill','#DC2626').attr('opacity',0.7).text('KILL ZONE');
+  }
+
+  // ── Target line ──
+  const tY = yScale(T);
+  g.append('line')
+    .attr('x1',0).attr('x2',iW).attr('y1',tY).attr('y2',tY)
+    .attr('stroke','#DC2626').attr('stroke-width',1.5)
+    .attr('stroke-dasharray','6,4').attr('opacity',0.55);
+  g.append('text')
+    .attr('x', iW - 4).attr('y', tY - 5)
+    .attr('text-anchor','end').attr('font-size',11).attr('font-weight',700)
+    .attr('fill','#DC2626').attr('opacity',0.75)
+    .text(`TARGET ${fmtCPA(T)}`);
+
+  // ── Axes ──
+  const xTickVals = [10,100,1000,10000,100000,1000000].filter(v=>v<=xMax*1.01 && v>=xMin);
+  const xAxis = d3.axisBottom(xScale)
+    .tickValues(xTickVals)
+    .tickFormat(d => d>=1000000 ? '₹'+d/1000000+'M' : d>=1000 ? '₹'+d/1000+'K' : '₹'+d);
+
+  g.append('g').attr('transform',`translate(0,${iH})`).call(xAxis)
+    .call(a => a.select('.domain').attr('stroke','#E5E7EB'))
+    .call(a => a.selectAll('.tick line').attr('stroke','#E5E7EB'))
+    .call(a => a.selectAll('.tick text').attr('fill','#9CA3AF').attr('font-size',11));
+
+  const yAxis = d3.axisLeft(yScale).ticks(6)
+    .tickFormat(d => '₹'+d);
+  g.append('g').call(yAxis)
+    .call(a => a.select('.domain').attr('stroke','#E5E7EB'))
+    .call(a => a.selectAll('.tick line').attr('stroke','#E5E7EB'))
+    .call(a => a.selectAll('.tick text').attr('fill','#9CA3AF').attr('font-size',11));
+
+  // Axis labels
+  g.append('text')
+    .attr('transform','rotate(-90)')
+    .attr('x',-iH/2).attr('y',-48)
+    .attr('text-anchor','middle').attr('font-size',11).attr('font-weight',600)
+    .attr('fill','#6B7280').attr('letter-spacing','0.07em').text('CPA');
+
+  g.append('text')
+    .attr('x', iW/2).attr('y', iH + 42)
+    .attr('text-anchor','middle').attr('font-size',11).attr('font-weight',600)
+    .attr('fill','#6B7280').attr('letter-spacing','0.07em').text('TOTAL SPEND (LOG SCALE)');
+
+  // ── Dots ──
+  g.selectAll('.dot').data(ads).join('circle')
+    .attr('class', d => `dot dot-${d.category.toLowerCase()}`)
+    .attr('cx', d => xScale(d.spend))
+    .attr('cy', d => yScale(Math.min(d.cpa, S.yCap)))
+    .attr('r', 5.5)
+    .attr('fill', d => COLORS[d.category])
+    .attr('stroke', 'white').attr('stroke-width', 1.5)
+    .attr('opacity', 0.88)
+    .style('cursor','pointer')
+    .on('mousemove', (ev, d) => showTooltip(ev, d))
+    .on('mouseleave', hideTooltip)
+    .on('click', (ev, d) => { S.selectedAd = d; renderDetailPanel(d); ev.stopPropagation(); });
+
+  // ── Callout Labels ──
+  if (S.showCallouts) drawCallouts(g, ads, xScale, yScale, iW);
+}
+
+function drawCallouts(g, ads, xScale, yScale, iW) {
+  const bySpend = [...ads].sort((a,b) => b.spend - a.spend);
+  const top2Scale = bySpend.filter(a=>a.category==='SCALE').slice(0,2);
+  const top2Kill  = bySpend.filter(a=>a.category==='KILL').slice(0,2);
+  const callouts  = [...top2Scale, ...top2Kill];
+
+  callouts.forEach(d => {
+    const cx  = xScale(d.spend);
+    const cy  = yScale(Math.min(d.cpa, S.yCap));
+    const isScale = d.category === 'SCALE';
+    const color   = isScale ? '#059669' : '#DC2626';
+    const dy = isScale ? -12 : 14;
+    const lx = Math.min(cx + 10, iW - 130);
+    const ly = cy + dy;
+
+    const label1 = trunc(d.ad_name, 22);
+    const label2 = `${fmt$(d.spend)} · ${fmtCPA(d.cpa)} CPA`;
+    const boxW = 130, boxH = 36;
+    const bx = Math.min(lx, iW - boxW - 4);
+    const by = isScale ? ly - boxH : ly;
+
+    g.append('line')
+      .attr('x1',cx).attr('y1',cy)
+      .attr('x2', bx + boxW/2).attr('y2', isScale ? by + boxH : by)
+      .attr('stroke', color).attr('stroke-width',1).attr('opacity',0.5)
+      .attr('stroke-dasharray','3,2');
+
+    g.append('rect')
+      .attr('x', bx).attr('y', by)
+      .attr('width', boxW).attr('height', boxH)
+      .attr('rx', 5).attr('fill','white')
+      .attr('stroke', color).attr('stroke-width',1)
+      .attr('opacity',0.95);
+
+    g.append('text').attr('x', bx+7).attr('y', by+13)
+      .attr('font-size',10).attr('font-weight',700).attr('fill', color)
+      .text(label1);
+    g.append('text').attr('x', bx+7).attr('y', by+26)
+      .attr('font-size',10).attr('fill','#6B7280')
+      .text(label2);
+  });
+}
+
+// ══════════════════════════════════════════════════
+// TOOLTIP
+// ══════════════════════════════════════════════════
+function showTooltip(ev, d) {
+  const tt = document.getElementById('tooltip');
+  const cat = d.category.toLowerCase();
+  const catLabel = d.category === 'SCALE' ? 'SCALE · OUTPERFORMING' :
+                   d.category === 'KILL'  ? 'KILL · UNDERPERFORMING' : 'WAIT · GATHERING DATA';
+  tt.innerHTML = `
+    <div class="tt-name">${d.ad_name}</div>
+    <div><span class="tt-badge ${cat}">${catLabel}</span></div>
+    <div class="tt-grid">
+      <div class="tt-label">SPEND</div>  <div class="tt-val">${fmt$(d.spend)}</div>
+      <div class="tt-label">CPA</div>    <div class="tt-val">${fmtCPA(d.cpa)}</div>
+      <div class="tt-label">ROAS</div>   <div class="tt-val">${fmtROAS(d.roas)}</div>
+      <div class="tt-label">CONV.</div>  <div class="tt-val">${d.conversions}</div>
+    </div>`;
+  tt.style.display = 'block';
+  tt.style.left = (ev.clientX + 14) + 'px';
+  tt.style.top  = (ev.clientY - 10) + 'px';
+}
+
+function hideTooltip() {
+  document.getElementById('tooltip').style.display = 'none';
+}
+
+// ══════════════════════════════════════════════════
+// DETAIL PANEL
+// ══════════════════════════════════════════════════
+function renderDetailPanel(d) {
+  const panel = document.getElementById('detail-panel');
+  const cat   = d.category.toLowerCase();
+  const catLabel = d.category==='SCALE' ? 'SCALE · OUTPERFORMING' :
+                   d.category==='KILL'  ? 'KILL · UNDERPERFORMING' : 'WAIT · GATHERING DATA';
+
+  const vsTarget = isFinite(d.cpa) && S.cpaTarget > 0
+    ? ((d.cpa - S.cpaTarget) / S.cpaTarget * 100)
+    : null;
+  const vsStr = vsTarget !== null
+    ? (vsTarget >= 0 ? '+' : '') + vsTarget.toFixed(0) + '%'
+    : '—';
+  const vsClass = vsTarget !== null ? (vsTarget > 0 ? 'neg' : 'pos') : '';
+
+  // Placements
+  const adRows = S.normalizedRows.filter(r => r.ad_name === d.ad_name);
+  const placementMap = new Map();
+  for (const r of adRows) {
+    const key = (r.campaign_name || '—') + '|||' + (r.adset_name || '—');
+    if (placementMap.has(key)) {
+      const e = placementMap.get(key);
+      e.spend       += r.spend;
+      e.conversions += r.conversions;
+      e.revenue     += r.revenue;
+    } else {
+      placementMap.set(key, {
+        campaign: r.campaign_name || '—',
+        adset: r.adset_name || '—',
+        spend: r.spend, conversions: r.conversions, revenue: r.revenue
+      });
+    }
+  }
+  const placements = [...placementMap.values()];
+
+  const placementsHTML = placements.length > 0 ? `
+    <div class="placements-title">Placements</div>
+    <table class="placements-table">
+      <thead><tr>
+        <th>Campaign / Ad Set</th>
+        <th>Spend</th>
+        <th>CPA</th>
+        <th>ROAS</th>
+        <th>Conv.</th>
+      </tr></thead>
+      <tbody>
+        ${placements.map(p => {
+          const pCPA  = p.conversions > 0 ? p.spend/p.conversions : Infinity;
+          const pROAS = p.spend > 0 ? p.revenue/p.spend : 0;
+          const good  = isFinite(pCPA) && pCPA < S.cpaTarget;
+          return `<tr>
+            <td>
+              <div class="placement-name">${trunc(p.campaign,30)}</div>
+              <div class="placement-sub">${trunc(p.adset,30)}</div>
+            </td>
+            <td>${fmt$(p.spend)}</td>
+            <td class="${good?'tag-scale':'tag-kill'}">${fmtCPA(pCPA)}</td>
+            <td>${fmtROAS(pROAS)}</td>
+            <td>${p.conversions}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>` : '';
+
+  panel.innerHTML = `
+    <div class="detail-header">
+      <div>
+        <div class="detail-badge ${cat}">${catLabel}</div>
+        <div class="detail-name">${d.ad_name}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="closeDetail()">✕ Close</button>
+    </div>
+    <div class="detail-stats">
+      <div class="d-stat"><div class="d-stat-lbl">SPEND</div><div class="d-stat-val">${fmt$(d.spend)}</div></div>
+      <div class="d-stat"><div class="d-stat-lbl">CPA</div><div class="d-stat-val">${fmtCPA(d.cpa)}</div></div>
+      <div class="d-stat"><div class="d-stat-lbl">ROAS</div><div class="d-stat-val">${fmtROAS(d.roas)}</div></div>
+      <div class="d-stat"><div class="d-stat-lbl">CONVERSIONS</div><div class="d-stat-val">${d.conversions}</div></div>
+      <div class="d-stat"><div class="d-stat-lbl">VS TARGET</div><div class="d-stat-val ${vsClass}">${vsStr}</div></div>
+    </div>
+    ${placementsHTML}`;
+
+  show('detail-panel');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function closeDetail() {
+  S.selectedAd = null;
+  hide('detail-panel');
+}
+
+// ══════════════════════════════════════════════════
+// FILTERS
+// ══════════════════════════════════════════════════
+function updateFilterInputs() {
+  const inp  = document.getElementById('input-target');
+  const inpC = document.getElementById('input-ycap');
+  const ppT  = document.getElementById('auto-pill-target');
+  const ppC  = document.getElementById('auto-pill-ycap');
+  if (inp)  inp.value  = S.cpaTarget;
+  if (inpC) inpC.value = S.yCap;
+  if (ppT)  ppT.style.display = S.isAutoTarget ? 'block' : 'none';
+  if (ppC)  ppC.style.display = S.isAutoCap    ? 'block' : 'none';
+  const confSel = document.getElementById('input-confidence');
+  if (confSel) confSel.value = String(S.zThreshold);
+  const ms = document.getElementById('input-minspend');
+  if (ms) ms.value = S.minSpend;
+}
+
+function onTargetChange(v) {
+  S.cpaTarget   = Math.max(1, parseFloat(v)||1);
+  S.isAutoTarget = false;
+  document.getElementById('auto-pill-target').style.display = 'none';
+  rerender();
+}
+function onConfidenceChange(v) {
+  S.zThreshold = parseFloat(v);
+  rerender();
+}
+function onMinSpendChange(v) {
+  S.minSpend = Math.max(0, parseFloat(v)||0);
+  rerender();
+}
+function onYCapChange(v) {
+  S.yCap       = Math.max(10, parseFloat(v)||10);
+  S.isAutoCap  = false;
+  document.getElementById('auto-pill-ycap').style.display = 'none';
+  rerender();
+}
+
+function rerender() {
+  S.classifiedAds = classify(S.aggregatedAds, S.cpaTarget, S.zThreshold, S.minSpend);
+  renderAll();
+}
+
+function resetFilters() {
+  S.isAutoTarget = true;
+  S.isAutoCap    = true;
+  S.zThreshold   = 1.645;
+  S.minSpend     = 0;
+  const defaults = autoDefaults(S.aggregatedAds);
+  S.cpaTarget    = defaults.target;
+  S.yCap         = defaults.yCap;
+  updateFilterInputs();
+  rerender();
+}
+
+function toggleFilters() {
+  S.showFilters = !S.showFilters;
+  const panel = document.getElementById('filters-panel');
+  const btn   = document.getElementById('btn-filters');
+  panel.classList.toggle('hidden', !S.showFilters);
+  btn.className = S.showFilters ? 'btn btn-active btn-sm' : 'btn btn-outline btn-sm';
+}
+
+function toggleCallouts() {
+  S.showCallouts = !S.showCallouts;
+  const btn = document.getElementById('btn-callouts');
+  btn.className = S.showCallouts ? 'btn btn-active btn-sm' : 'btn btn-outline btn-sm';
+  renderChart();
+}
+
+// ══════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+// ══════════════════════════════════════════════════
+// EVENT WIRING
+// ══════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  const dz   = document.getElementById('drop-zone');
+  const fi   = document.getElementById('file-input');
+
+  fi.addEventListener('change', e => { handleFile(e.target.files[0]); });
+
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', ()  => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('drag-over');
+    handleFile(e.dataTransfer.files[0]);
+  });
+
+  // Close detail panel when clicking chart background
+  document.getElementById('chart-svg').addEventListener('click', closeDetail);
+
+  // Responsive chart resize
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (!document.getElementById('screen-analysis').classList.contains('hidden')) renderChart(); }, 200);
+  });
+});
+</script>
+</body>
+</html>
